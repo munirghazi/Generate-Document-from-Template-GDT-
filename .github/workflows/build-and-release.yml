@@ -1,0 +1,144 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (without leading v), e.g. 1.0.1'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build installer on Windows
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $version = '${{ inputs.version }}'
+          } else {
+            $version = '${{ github.ref_name }}' -replace '^v', ''
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building version $version"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Sync version in installer script
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          (Get-Content installer\GDT.iss) -replace '#define MyAppVersion ".*"', "#define MyAppVersion `"$v`"" | Set-Content installer\GDT.iss
+          Get-Content installer\GDT.iss | Select-String 'MyAppVersion'
+
+      - name: Bundle app with PyInstaller
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed `
+            --name GDT `
+            --hidden-import win32com.client `
+            --hidden-import win32com.gen_py `
+            --hidden-import pythoncom `
+            --hidden-import pywintypes `
+            --collect-submodules win32com `
+            --add-data "merger.py;." `
+            gdt.py
+
+      - name: Build installer with Inno Setup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path share | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup 6 not found on runner." }
+          & $iscc installer\GDT.iss
+
+      - name: Package portable + safe-source zips
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\GDT -DestinationPath share\GDT_App.zip -CompressionLevel Optimal -Force
+          Compress-Archive -Path gdt.py, merger.py, requirements.txt, README.md, HOW_TO_RUN.txt `
+            -DestinationPath share\GDT_SafeSource.zip -CompressionLevel Optimal -Force
+
+      - name: List artifacts
+        shell: pwsh
+        run: Get-ChildItem share | Format-Table Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,2)}}, LastWriteTime -AutoSize
+
+      - name: Upload build artifacts (always)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDT-${{ steps.version.outputs.version }}
+          path: share/*
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Write release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $tag = '${{ steps.version.outputs.tag }}'
+          $repo = '${{ github.repository }}'
+          @"
+          Automated build of GDT $tag.
+
+          ## Downloads
+
+          | File | Size | For |
+          | --- | --- | --- |
+          | ``GDT_Setup_$v.exe`` | ~15 MB | **Most users** - Windows installer with Start Menu shortcut & uninstaller |
+          | ``GDT_App.zip`` | ~18 MB | Portable / no-install, extract & run |
+          | ``GDT_SafeSource.zip`` | ~13 KB | If your email blocks ``.exe`` / ``.bat`` |
+
+          ## Requirements
+
+          - Windows 10 / 11
+          - Microsoft Word installed
+
+          ## Install
+
+          1. Download ``GDT_Setup_$v.exe`` below.
+          2. Double-click. If Windows SmartScreen warns, click *More info > Run anyway*.
+          3. Follow the wizard, then launch from the Start Menu.
+
+          See the [README](https://github.com/$repo#readme) for full documentation.
+          "@ | Set-Content release_notes.md -Encoding utf8
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $tag = '${{ steps.version.outputs.tag }}'
+          gh release create $tag `
+            "share\GDT_Setup_$v.exe" `
+            "share\GDT_App.zip" `
+            "share\GDT_SafeSource.zip" `
+            --title "GDT $tag" `
+            --notes-file release_notes.md `
+            --latest

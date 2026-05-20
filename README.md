@@ -1,5 +1,10 @@
 # Generate Document from Template (GDT)
 
+[![Build & Release](https://github.com/munirghazi/Generate-Document-from-Template-GDT-/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/munirghazi/Generate-Document-from-Template-GDT-/actions/workflows/build-and-release.yml)
+[![Latest release](https://img.shields.io/github/v/release/munirghazi/Generate-Document-from-Template-GDT-?include_prereleases&sort=semver)](https://github.com/munirghazi/Generate-Document-from-Template-GDT-/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/munirghazi/Generate-Document-from-Template-GDT-/total)](https://github.com/munirghazi/Generate-Document-from-Template-GDT-/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A small Windows tool that takes a **template Word document** (containing your
 letterhead + logo) and applies it to a **batch of ~200 Word documents** at once,
 producing branded `.docx` files (and optionally `.pdf`s).
