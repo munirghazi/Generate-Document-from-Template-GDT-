@@ -1,0 +1,86 @@
+================================================================
+  Generate Document from Template (GDT) - Install & Run
+================================================================
+
+WHAT YOU NEED
+-------------
+1. Windows 10 / 11
+2. Microsoft Word (any modern version)
+3. Python 3.10 or newer
+   Download: https://www.python.org/downloads/
+   IMPORTANT: tick the "Add python.exe to PATH" checkbox
+              during install.
+
+
+FIRST-TIME SETUP (about 1 minute)
+---------------------------------
+1. Unzip this folder somewhere convenient
+   (for example: C:\Tools\GDT\).
+
+2. Open PowerShell *inside* that folder:
+   - In File Explorer, hold Shift and right-click on
+     the GDT folder.
+   - Choose "Open in Terminal" (or "Open PowerShell here").
+
+3. Copy and paste the following four lines (one at a time
+   or all together) and press Enter:
+
+      py -3 -m venv .venv
+      .\.venv\Scripts\Activate.ps1
+      pip install -r requirements.txt
+      python gdt.py
+
+   - The first three commands set up a private Python
+     environment and install the one dependency (pywin32).
+     They only need to be run once.
+   - The last command (python gdt.py) opens the app.
+
+
+EVERY TIME YOU WANT TO RUN IT AFTER THAT
+----------------------------------------
+1. Open PowerShell in the GDT folder (Shift + right-click ->
+   "Open in Terminal").
+2. Run these two lines:
+
+      .\.venv\Scripts\Activate.ps1
+      python gdt.py
+
+
+HOW TO USE THE APP
+------------------
+1. Click "Browse..." next to Template and pick the .docx
+   file that contains your letterhead and logo.
+
+2. Click "Add folder..." next to Source documents and
+   point it at the folder that contains the ~200 .docx
+   files you want branded.
+
+3. Click "Browse..." next to Output folder and pick where
+   the merged files should be saved.
+
+4. Options (defaults are usually fine):
+   - "Use a single header on every page" should be TICKED
+     (recommended).
+   - Tick "Also export PDF" if you also want PDFs.
+
+5. Click "Run". Progress appears at the bottom. A summary
+   dialog appears when finished.
+
+
+TROUBLESHOOTING
+---------------
+- "python is not recognized"
+    Python isn't on PATH. Re-install Python from
+    python.org and tick "Add python.exe to PATH".
+
+- "Activate.ps1 cannot be loaded because running scripts
+   is disabled on this system"
+    Run this once in PowerShell (admin not required):
+      Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+- A document fails with permission denied
+    Make sure that document isn't currently open in Word.
+
+- The big logo appears on inner pages
+    Make sure "Use a single header on every page" is
+    ticked in the Options section, then re-run.
